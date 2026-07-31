@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"bossabox-vuttr-api/internal/handler"
@@ -19,19 +20,40 @@ type mockRepository struct {
 	tools []tools.Tool
 }
 
-func (m *mockRepository) List(ctx context.Context, tag string) ([]tools.Tool, error) {
-	if tag == "" {
-		return m.tools, nil
-	}
-
+func (m *mockRepository) List(ctx context.Context, tag string, search string) ([]tools.Tool, error) {
 	filtered := make([]tools.Tool, 0)
 	for _, t := range m.tools {
-		for _, tg := range t.Tags {
-			if tg == tag {
-				filtered = append(filtered, t)
-				break
+		if tag != "" {
+			hasTag := false
+			for _, tg := range t.Tags {
+				if tg == tag {
+					hasTag = true
+					break
+				}
+			}
+			if !hasTag {
+				continue
 			}
 		}
+
+		if search != "" {
+			searchLower := strings.ToLower(search)
+			matches := strings.Contains(strings.ToLower(t.Title), searchLower) ||
+				strings.Contains(strings.ToLower(t.Description), searchLower)
+			if !matches {
+				for _, tg := range t.Tags {
+					if strings.Contains(strings.ToLower(tg), searchLower) {
+						matches = true
+						break
+					}
+				}
+			}
+			if !matches {
+				continue
+			}
+		}
+
+		filtered = append(filtered, t)
 	}
 	return filtered, nil
 }
@@ -124,6 +146,75 @@ func TestFilterToolsByTag(t *testing.T) {
 
 	if len(returnedTools) != 1 || returnedTools[0].Title != "json-server" {
 		t.Errorf("Expected 1 tool 'json-server', got %v", returnedTools)
+	}
+}
+
+func TestFullTextSearchTools_TableDriven(t *testing.T) {
+	repo := &mockRepository{
+		tools: []tools.Tool{
+			{ID: 1, Title: "Notion", Link: "https://notion.so", Description: "Notes and organization tool", Tags: []string{"organization", "planning"}},
+			{ID: 2, Title: "json-server", Link: "https://github.com/typicode/json-server", Description: "Fake REST API mock server", Tags: []string{"api", "json"}},
+			{ID: 3, Title: "Fastify", Link: "https://fastify.io", Description: "Extremely fast web framework", Tags: []string{"web", "node"}},
+		},
+	}
+
+	app := setupApp(repo)
+
+	tests := []struct {
+		name          string
+		query         string
+		expectedCount int
+		expectedTitle string
+	}{
+		{
+			name:          "Search by Title Substring ('Notion')",
+			query:         "?q=notion",
+			expectedCount: 1,
+			expectedTitle: "Notion",
+		},
+		{
+			name:          "Search by Description Substring ('mock server')",
+			query:         "?q=mock%20server",
+			expectedCount: 1,
+			expectedTitle: "json-server",
+		},
+		{
+			name:          "Search by Tag Substring ('node')",
+			query:         "?q=node",
+			expectedCount: 1,
+			expectedTitle: "Fastify",
+		},
+		{
+			name:          "Search Non-Existent Term ('unknown')",
+			query:         "?q=unknown",
+			expectedCount: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/tools"+tt.query, nil)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
+
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("Expected status 200, got %d", resp.StatusCode)
+			}
+
+			body, _ := io.ReadAll(resp.Body)
+			var returnedTools []tools.Tool
+			json.Unmarshal(body, &returnedTools)
+
+			if len(returnedTools) != tt.expectedCount {
+				t.Errorf("Expected %d tools, got %d", tt.expectedCount, len(returnedTools))
+			}
+
+			if tt.expectedCount > 0 && returnedTools[0].Title != tt.expectedTitle {
+				t.Errorf("Expected tool title '%s', got '%s'", tt.expectedTitle, returnedTools[0].Title)
+			}
+		})
 	}
 }
 
