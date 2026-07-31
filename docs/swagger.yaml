@@ -1,0 +1,138 @@
+basePath: /
+definitions:
+  tools.CreateToolRequest:
+    properties:
+      description:
+        type: string
+      link:
+        type: string
+      tags:
+        items:
+          type: string
+        minItems: 1
+        type: array
+      title:
+        type: string
+    required:
+    - description
+    - link
+    - tags
+    - title
+    type: object
+  tools.Tool:
+    properties:
+      description:
+        type: string
+      id:
+        type: integer
+      link:
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+host: localhost:3000
+info:
+  contact: {}
+  description: Backend API for managing developer tools with tag filtering and OpenAPI
+    documentation.
+  title: VUTTR (Very Useful Tools to Remember) API
+  version: "1.0"
+paths:
+  /tools:
+    get:
+      description: Get a list of tools registered in VUTTR, optionally filtered by
+        tag name
+      parameters:
+      - description: Tag name to filter tools
+        in: query
+        name: tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/tools.Tool'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List all tools or filter by tag
+      tags:
+      - tools
+    post:
+      consumes:
+      - application/json
+      description: Register a new tool record in the repository
+      parameters:
+      - description: Tool payload
+        in: body
+        name: tool
+        required: true
+        schema:
+          $ref: '#/definitions/tools.CreateToolRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/tools.Tool'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create a new tool
+      tags:
+      - tools
+  /tools/{id}:
+    delete:
+      description: Remove a registered tool record from the database
+      parameters:
+      - description: Tool ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete a tool by ID
+      tags:
+      - tools
+swagger: "2.0"
