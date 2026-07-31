@@ -26,7 +26,7 @@ import (
 
 // @title                      VUTTR (Very Useful Tools to Remember) API
 // @version                    1.0
-// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, and OpenAPI documentation.
+// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, global rate limiting, and OpenAPI documentation.
 // @host                       localhost:3000
 // @BasePath                   /
 // @securityDefinitions.apikey BearerAuth
@@ -75,9 +75,25 @@ func main() {
 	app.Use(logger.New())
 	app.Use(recover.New())
 	app.Use(helmet.New())
-	app.Use(cors.New())
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: "*",
+		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
+		AllowMethods: "GET, POST, HEAD, PUT, DELETE, OPTIONS",
+	}))
 
-	// Rate Limiter for Authentication Endpoints (10 requests per minute per IP)
+	// Global Rate Limiter Middleware (100 requests per minute per IP)
+	globalRateLimiter := limiter.New(limiter.Config{
+		Max:        100,
+		Expiration: 1 * time.Minute,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "rate limit exceeded",
+			})
+		},
+	})
+	app.Use(globalRateLimiter)
+
+	// Strict Rate Limiter for Authentication Endpoints (10 requests per minute per IP)
 	authRateLimiter := limiter.New(limiter.Config{
 		Max:        10,
 		Expiration: 1 * time.Minute,
@@ -88,7 +104,7 @@ func main() {
 		},
 	})
 
-	// Auth routes (Public with Rate Limiting)
+	// Auth routes (Public with Strict Auth Rate Limiting)
 	app.Post("/auth/register", authRateLimiter, authHandler.Register)
 	app.Post("/auth/login", authRateLimiter, authHandler.Login)
 
