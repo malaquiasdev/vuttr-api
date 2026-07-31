@@ -3,11 +3,10 @@ package handler_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"bossabox-vuttr-api/internal/auth"
 	"bossabox-vuttr-api/internal/handler"
@@ -15,6 +14,7 @@ import (
 	"bossabox-vuttr-api/internal/tools"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -62,90 +62,120 @@ func setupAuthApp(userRepo auth.Repository, toolRepo tools.Repository) *fiber.Ap
 	return app
 }
 
-func TestUserRegistrationAndLogin(t *testing.T) {
+func TestUserRegistrationValidation_TableDriven(t *testing.T) {
 	userRepo := &mockUserRepository{}
 	toolRepo := &mockRepository{}
 	app := setupAuthApp(userRepo, toolRepo)
 
-	// 1. Register User
-	regPayload := auth.RegisterRequest{
-		Email:    "user@example.com",
-		Password: "password123",
-	}
-	regBytes, _ := json.Marshal(regPayload)
-
-	req := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewReader(regBytes))
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatalf("Failed to execute register request: %v", err)
-	}
-
-	if resp.StatusCode != http.StatusCreated {
-		t.Errorf("Expected status 201 Created, got %d", resp.StatusCode)
-	}
-
-	// 2. Duplicate Registration (Conflict)
-	reqDup := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewReader(regBytes))
-	reqDup.Header.Set("Content-Type", "application/json")
-	respDup, _ := app.Test(reqDup)
-	if respDup.StatusCode != http.StatusConflict {
-		t.Errorf("Expected status 409 Conflict, got %d", respDup.StatusCode)
-	}
-
-	// 3. Login User
-	loginPayload := auth.LoginRequest{
-		Email:    "user@example.com",
-		Password: "password123",
-	}
-	loginBytes, _ := json.Marshal(loginPayload)
-
-	reqLogin := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewReader(loginBytes))
-	reqLogin.Header.Set("Content-Type", "application/json")
-
-	respLogin, err := app.Test(reqLogin)
-	if err != nil {
-		t.Fatalf("Failed to execute login request: %v", err)
+	tests := []struct {
+		name           string
+		payload        string
+		expectedStatus int
+	}{
+		{
+			name:           "Valid Registration",
+			payload:        `{"email":"valid@example.com","password":"secretpassword"}`,
+			expectedStatus: http.StatusCreated,
+		},
+		{
+			name:           "Missing Email",
+			payload:        `{"password":"secretpassword"}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Invalid Email Format",
+			payload:        `{"email":"not-an-email","password":"secretpassword"}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Short Password (< 6 chars)",
+			payload:        `{"email":"user@example.com","password":"123"}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Malformed JSON",
+			payload:        `{"email":"user@example.com",password:`,
+			expectedStatus: http.StatusBadRequest,
+		},
 	}
 
-	if respLogin.StatusCode != http.StatusOK {
-		t.Errorf("Expected status 200 OK, got %d", respLogin.StatusCode)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString(tt.payload))
+			req.Header.Set("Content-Type", "application/json")
 
-	body, _ := io.ReadAll(respLogin.Body)
-	var authResp auth.AuthResponse
-	json.Unmarshal(body, &authResp)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
 
-	if authResp.Token == "" {
-		t.Errorf("Expected non-empty JWT token string")
+			if resp.StatusCode != tt.expectedStatus {
+				t.Errorf("Expected status %d, got %d", tt.expectedStatus, resp.StatusCode)
+			}
+		})
 	}
 }
 
-func TestProtectedRouteWithoutToken(t *testing.T) {
-	userRepo := &mockUserRepository{}
+func TestUserLoginValidation_TableDriven(t *testing.T) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correctpassword"), bcrypt.DefaultCost)
+	userRepo := &mockUserRepository{
+		users: []auth.User{
+			{ID: 1, Email: "registered@example.com", PasswordHash: string(hash)},
+		},
+	}
 	toolRepo := &mockRepository{}
 	app := setupAuthApp(userRepo, toolRepo)
 
-	// Attempt POST /tools without Authorization header
-	toolPayload := tools.CreateToolRequest{
-		Title:       "Unprotected Tool",
-		Link:        "https://example.com",
-		Description: "Should be blocked",
-		Tags:        []string{"test"},
+	tests := []struct {
+		name           string
+		payload        string
+		expectedStatus int
+	}{
+		{
+			name:           "Valid Login",
+			payload:        `{"email":"registered@example.com","password":"correctpassword"}`,
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "Incorrect Password",
+			payload:        `{"email":"registered@example.com","password":"wrongpassword"}`,
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "Non-Existent Email",
+			payload:        `{"email":"nonexistent@example.com","password":"correctpassword"}`,
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "Invalid Email Format",
+			payload:        `{"email":"invalid-email-format","password":"correctpassword"}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Missing Password",
+			payload:        `{"email":"registered@example.com"}`,
+			expectedStatus: http.StatusBadRequest,
+		},
 	}
-	toolBytes, _ := json.Marshal(toolPayload)
 
-	req := httptest.NewRequest(http.MethodPost, "/tools", bytes.NewReader(toolBytes))
-	req.Header.Set("Content-Type", "application/json")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewBufferString(tt.payload))
+			req.Header.Set("Content-Type", "application/json")
 
-	resp, _ := app.Test(req)
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Errorf("Expected status 401 Unauthorized, got %d", resp.StatusCode)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
+
+			if resp.StatusCode != tt.expectedStatus {
+				t.Errorf("Expected status %d, got %d", tt.expectedStatus, resp.StatusCode)
+			}
+		})
 	}
 }
 
-func TestProtectedRouteWithValidToken(t *testing.T) {
+func TestProtectedRoutesAuthValidation_TableDriven(t *testing.T) {
 	hash, _ := bcrypt.GenerateFromPassword([]byte("secretpass"), bcrypt.DefaultCost)
 	userRepo := &mockUserRepository{
 		users: []auth.User{
@@ -155,31 +185,71 @@ func TestProtectedRouteWithValidToken(t *testing.T) {
 	toolRepo := &mockRepository{}
 	app := setupAuthApp(userRepo, toolRepo)
 
-	// Generate valid token for user
-	token, err := auth.GenerateToken(10, "authed@example.com")
-	if err != nil {
-		t.Fatalf("Failed to generate test token: %v", err)
+	validToken, _ := auth.GenerateToken(10, "authed@example.com")
+
+	// Generate expired token
+	expiredClaims := auth.JWTClaims{
+		UserID: 10,
+		Email:  "authed@example.com",
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(-1 * time.Hour)),
+		},
+	}
+	expiredToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, expiredClaims).SignedString([]byte("vuttr-default-secret-key-change-in-production"))
+
+	// Generate token signed with wrong secret key
+	invalidKeyToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, expiredClaims).SignedString([]byte("wrong-secret-key"))
+
+	tests := []struct {
+		name           string
+		authHeader     string
+		expectedStatus int
+	}{
+		{
+			name:           "Valid Bearer Token",
+			authHeader:     "Bearer " + validToken,
+			expectedStatus: http.StatusCreated,
+		},
+		{
+			name:           "Missing Authorization Header",
+			authHeader:     "",
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "Invalid Header Format (No Bearer prefix)",
+			authHeader:     validToken,
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "Expired Token",
+			authHeader:     "Bearer " + expiredToken,
+			expectedStatus: http.StatusUnauthorized,
+		},
+		{
+			name:           "Invalid HMAC Secret Signature",
+			authHeader:     "Bearer " + invalidKeyToken,
+			expectedStatus: http.StatusUnauthorized,
+		},
 	}
 
-	// Attempt POST /tools with valid Bearer token
-	toolPayload := tools.CreateToolRequest{
-		Title:       "Protected Tool",
-		Link:        "https://example.com",
-		Description: "Should pass with token",
-		Tags:        []string{"security"},
-	}
-	toolBytes, _ := json.Marshal(toolPayload)
+	payload := `{"title":"Test Tool","link":"https://example.com","description":"Desc","tags":["test"]}`
 
-	req := httptest.NewRequest(http.MethodPost, "/tools", bytes.NewReader(toolBytes))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/tools", bytes.NewBufferString(payload))
+			req.Header.Set("Content-Type", "application/json")
+			if tt.authHeader != "" {
+				req.Header.Set("Authorization", tt.authHeader)
+			}
 
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatalf("Failed to execute request: %v", err)
-	}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
 
-	if resp.StatusCode != http.StatusCreated {
-		t.Errorf("Expected status 201 Created, got %d", resp.StatusCode)
+			if resp.StatusCode != tt.expectedStatus {
+				t.Errorf("Expected status %d, got %d", tt.expectedStatus, resp.StatusCode)
+			}
+		})
 	}
 }

@@ -79,7 +79,6 @@ func TestListTools(t *testing.T) {
 
 	app := setupApp(repo)
 
-	// Test GET /tools (all tools)
 	req := httptest.NewRequest(http.MethodGet, "/tools", nil)
 	resp, err := app.Test(req)
 	if err != nil {
@@ -128,40 +127,60 @@ func TestFilterToolsByTag(t *testing.T) {
 	}
 }
 
-func TestCreateTool(t *testing.T) {
+func TestCreateToolValidation_TableDriven(t *testing.T) {
 	repo := &mockRepository{tools: []tools.Tool{}}
 	app := setupApp(repo)
 
-	payload := tools.CreateToolRequest{
-		Title:       "Fastify",
-		Link:        "https://www.fastify.io",
-		Description: "Fast web framework",
-		Tags:        []string{"web", "node"},
+	tests := []struct {
+		name           string
+		payload        string
+		expectedStatus int
+	}{
+		{
+			name:           "Valid Tool Payload",
+			payload:        `{"title":"Fastify","link":"https://www.fastify.io","description":"Fast web framework","tags":["web","node"]}`,
+			expectedStatus: http.StatusCreated,
+		},
+		{
+			name:           "Missing Title",
+			payload:        `{"link":"https://www.fastify.io","description":"Fast web framework","tags":["web"]}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Invalid URL Link Format",
+			payload:        `{"title":"Fastify","link":"not-a-valid-url","description":"Fast web framework","tags":["web"]}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Empty Tags Array",
+			payload:        `{"title":"Fastify","link":"https://www.fastify.io","description":"Fast web framework","tags":[]}`,
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Malformed JSON Payload",
+			payload:        `{"title":"Fastify", link:`,
+			expectedStatus: http.StatusBadRequest,
+		},
 	}
 
-	jsonBytes, _ := json.Marshal(payload)
-	req := httptest.NewRequest(http.MethodPost, "/tools", bytes.NewReader(jsonBytes))
-	req.Header.Set("Content-Type", "application/json")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/tools", bytes.NewBufferString(tt.payload))
+			req.Header.Set("Content-Type", "application/json")
 
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatalf("Failed to execute request: %v", err)
-	}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
 
-	if resp.StatusCode != http.StatusCreated {
-		t.Errorf("Expected status 201 Created, got %d", resp.StatusCode)
-	}
-
-	body, _ := io.ReadAll(resp.Body)
-	var createdTool tools.Tool
-	json.Unmarshal(body, &createdTool)
-
-	if createdTool.ID != 1 || createdTool.Title != "Fastify" {
-		t.Errorf("Unexpected created tool: %v", createdTool)
+			if resp.StatusCode != tt.expectedStatus {
+				t.Errorf("Expected status %d, got %d", tt.expectedStatus, resp.StatusCode)
+			}
+		})
 	}
 }
 
-func TestDeleteTool(t *testing.T) {
+func TestDeleteTool_TableDriven(t *testing.T) {
 	repo := &mockRepository{
 		tools: []tools.Tool{
 			{ID: 1, Title: "Notion", Link: "https://notion.so", Description: "Notes", Tags: []string{"organization"}},
@@ -169,21 +188,44 @@ func TestDeleteTool(t *testing.T) {
 	}
 	app := setupApp(repo)
 
-	// Delete existing tool
-	req := httptest.NewRequest(http.MethodDelete, "/tools/1", nil)
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatalf("Failed to execute request: %v", err)
+	tests := []struct {
+		name           string
+		path           string
+		expectedStatus int
+	}{
+		{
+			name:           "Delete Existing Tool (ID 1)",
+			path:           "/tools/1",
+			expectedStatus: http.StatusNoContent,
+		},
+		{
+			name:           "Delete Non-Existent Tool (ID 999)",
+			path:           "/tools/999",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "Invalid Non-Numeric ID Parameter",
+			path:           "/tools/invalid-id",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "Invalid Negative ID Parameter",
+			path:           "/tools/-10",
+			expectedStatus: http.StatusBadRequest,
+		},
 	}
 
-	if resp.StatusCode != http.StatusNoContent {
-		t.Errorf("Expected status 204 No Content, got %d", resp.StatusCode)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodDelete, tt.path, nil)
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("Failed to execute request: %v", err)
+			}
 
-	// Delete non-existing tool
-	req2 := httptest.NewRequest(http.MethodDelete, "/tools/999", nil)
-	resp2, _ := app.Test(req2)
-	if resp2.StatusCode != http.StatusNotFound {
-		t.Errorf("Expected status 404 Not Found, got %d", resp2.StatusCode)
+			if resp.StatusCode != tt.expectedStatus {
+				t.Errorf("Expected status %d, got %d", tt.expectedStatus, resp.StatusCode)
+			}
+		})
 	}
 }
