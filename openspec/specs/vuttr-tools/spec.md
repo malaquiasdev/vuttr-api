@@ -2,26 +2,27 @@
 
 ## Purpose
 
-Provides backend management for developer tools, including listing tools, filtering by tags, creating new entries, and removing existing tools with OpenAPI documentation.
+Provides backend management for developer tools, including listing tools, filtering by tags, full-text search (`?q=`), creating new entries, and removing existing tools with OpenAPI documentation.
 
 ## Requirements
 
-### Requirement: List all tools
-The API SHALL expose an endpoint `GET /tools` that returns an array of all registered tools stored in the database.
+### Requirement: List and Search tools
+The API SHALL expose an endpoint `GET /tools` that returns an array of registered tools stored in the database, with support for tag filtering (`?tag=`) and full-text search (`?q=`).
 
 #### Scenario: Successfully list all tools
 - **WHEN** client sends a `GET /tools` request without query parameters
 - **THEN** system SHALL return status code `200 OK` and a JSON array containing all tool records with `id`, `title`, `link`, `description`, and `tags`.
 
-### Requirement: Filter tools by tag
-The API SHALL filter tool records by tag when the `tag` query parameter is provided on `GET /tools?tag=<tag_name>`.
-
 #### Scenario: Filter tools with matching tag
 - **WHEN** client sends a `GET /tools?tag=node` request
 - **THEN** system SHALL return status code `200 OK` and a JSON array containing only tools that contain `"node"` in their `tags` list.
 
-#### Scenario: Filter tools with non-existent tag
-- **WHEN** client sends a `GET /tools?tag=nonexistent` request
+#### Scenario: Full-text search matching tools
+- **WHEN** client sends a `GET /tools?q=notion` request
+- **THEN** system SHALL return status code `200 OK` and a JSON array containing tools where `"notion"` appears (case-insensitively) in `title`, `description`, or `tags`.
+
+#### Scenario: Full-text search with no matches
+- **WHEN** client sends a `GET /tools?q=nonexistentterm` request
 - **THEN** system SHALL return status code `200 OK` and an empty JSON array `[]`.
 
 ### Requirement: Create a new tool
