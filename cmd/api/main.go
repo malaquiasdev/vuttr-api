@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,19 +15,21 @@ import (
 	"bossabox-vuttr-api/internal/middleware"
 	"bossabox-vuttr-api/internal/tools"
 
+	"github.com/gofiber/adaptor/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/helmet"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
-	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
 	fiberSwagger "github.com/gofiber/swagger"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // @title                      VUTTR (Very Useful Tools to Remember) API
 // @version                    1.0
-// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, global rate limiting, and OpenAPI documentation.
+// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, structured slog JSON logging, Prometheus metrics, and OpenAPI documentation.
 // @host                       localhost:3000
 // @BasePath                   /
 // @securityDefinitions.apikey BearerAuth
@@ -34,6 +37,10 @@ import (
 // @name                       Authorization
 // @description                Enter your bearer token in the format: Bearer <token>
 func main() {
+	// Initialize Structured JSON Logger (slog)
+	jsonLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(jsonLogger)
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		dbURL = "postgres://vuttr_user:vuttr_password@localhost:5432/vuttr_db?sslmode=disable"
@@ -49,12 +56,13 @@ func main() {
 
 	dbPool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
-		log.Fatalf("Unable to connect to database: %v\n", err)
+		slog.Error("Unable to connect to database", "error", err)
+		os.Exit(1)
 	}
 	defer dbPool.Close()
 
 	if err := dbPool.Ping(ctx); err != nil {
-		log.Printf("Warning: Database ping failed: %v\n", err)
+		slog.Warn("Database ping warning", "error", err)
 	}
 
 	// Repositories
@@ -71,8 +79,8 @@ func main() {
 		ServerHeader:          "VUTTR-API",
 	})
 
-	// Security & Observability Middleware
-	app.Use(logger.New())
+	// Tracing & Observability Middleware
+	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(helmet.New())
 	app.Use(cors.New(cors.Config{
@@ -80,6 +88,26 @@ func main() {
 		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
 		AllowMethods: "GET, POST, HEAD, PUT, DELETE, OPTIONS",
 	}))
+
+	// Structured slog HTTP Request Logging Middleware
+	app.Use(func(c *fiber.Ctx) error {
+		start := time.Now()
+		err := c.Next()
+		latency := time.Since(start)
+
+		reqID := c.GetRespHeader("X-Request-ID")
+
+		slog.Info("HTTP Request",
+			slog.String("method", c.Method()),
+			slog.String("path", c.Path()),
+			slog.Int("status", c.Response().StatusCode()),
+			slog.Duration("latency", latency),
+			slog.String("ip", c.IP()),
+			slog.String("request_id", reqID),
+		)
+
+		return err
+	})
 
 	// Global Rate Limiter Middleware (100 requests per minute per IP)
 	globalRateLimiter := limiter.New(limiter.Config{
@@ -104,6 +132,9 @@ func main() {
 		},
 	})
 
+	// Prometheus Metrics Endpoint (GET /metrics)
+	app.Get("/metrics", adaptor.HTTPHandler(promhttp.Handler()))
+
 	// Auth routes (Public with Strict Auth Rate Limiting)
 	app.Post("/auth/register", authRateLimiter, authHandler.Register)
 	app.Post("/auth/login", authRateLimiter, authHandler.Login)
@@ -124,18 +155,19 @@ func main() {
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		log.Printf("Server listening on port :%s", port)
+		slog.Info("Server listening", slog.String("port", port))
 		if err := app.Listen(":" + port); err != nil {
 			log.Printf("Server shut down: %v", err)
 		}
 	}()
 
 	<-quit
-	log.Println("Shutting down server gracefully...")
+	slog.Info("Shutting down server gracefully...")
 
 	if err := app.Shutdown(); err != nil {
-		log.Fatalf("Server forced to shutdown: %v", err)
+		slog.Error("Server forced to shutdown", "error", err)
+		os.Exit(1)
 	}
 
-	log.Println("Server exited cleanly.")
+	slog.Info("Server exited cleanly.")
 }
