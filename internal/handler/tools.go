@@ -45,13 +45,15 @@ func (h *ToolHandler) ListTools(c *fiber.Ctx) error {
 
 // CreateTool godoc
 // @Summary      Create a new tool
-// @Description  Register a new tool record in the repository
+// @Description  Register a new tool record in the repository (Requires JWT Authentication)
 // @Tags         tools
 // @Accept       json
 // @Produce      json
+// @Security     BearerAuth
 // @Param        tool  body       tools.CreateToolRequest  true  "Tool payload"
 // @Success      201   {object}   tools.Tool
 // @Failure      400   {object}   map[string]string
+// @Failure      401   {object}   map[string]string
 // @Failure      500   {object}   map[string]string
 // @Router       /tools [post]
 func (h *ToolHandler) CreateTool(c *fiber.Ctx) error {
@@ -80,11 +82,13 @@ func (h *ToolHandler) CreateTool(c *fiber.Ctx) error {
 
 // DeleteTool godoc
 // @Summary      Delete a tool by ID
-// @Description  Remove a registered tool record from the database
+// @Description  Remove a registered tool record from the database (Requires JWT Authentication)
 // @Tags         tools
+// @Security     BearerAuth
 // @Param        id   path      int  true  "Tool ID"
 // @Success      204  "No Content"
 // @Failure      400  {object}  map[string]string
+// @Failure      401  {object}  map[string]string
 // @Failure      404  {object}  map[string]string
 // @Failure      500  {object}  map[string]string
 // @Router       /tools/{id} [delete]

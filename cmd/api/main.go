@@ -9,7 +9,9 @@ import (
 	"time"
 
 	_ "bossabox-vuttr-api/docs"
+	"bossabox-vuttr-api/internal/auth"
 	"bossabox-vuttr-api/internal/handler"
+	"bossabox-vuttr-api/internal/middleware"
 	"bossabox-vuttr-api/internal/tools"
 
 	"github.com/gofiber/fiber/v2"
@@ -19,11 +21,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// @title          VUTTR (Very Useful Tools to Remember) API
-// @version        1.0
-// @description    Backend API for managing developer tools with tag filtering and OpenAPI documentation.
-// @host           localhost:3000
-// @BasePath       /
+// @title                      VUTTR (Very Useful Tools to Remember) API
+// @version                    1.0
+// @description                Backend API for managing developer tools with JWT authentication and OpenAPI documentation.
+// @host                       localhost:3000
+// @BasePath                   /
+// @securityDefinitions.apikey BearerAuth
+// @in                         header
+// @name                       Authorization
+// @description                Enter your bearer token in the format: Bearer <token>
 func main() {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
@@ -48,8 +54,13 @@ func main() {
 		log.Printf("Warning: Database ping failed: %v\n", err)
 	}
 
-	repo := tools.NewRepository(dbPool)
-	toolHandler := handler.NewToolHandler(repo)
+	// Repositories
+	toolRepo := tools.NewRepository(dbPool)
+	authRepo := auth.NewRepository(dbPool)
+
+	// Handlers
+	toolHandler := handler.NewToolHandler(toolRepo)
+	authHandler := handler.NewAuthHandler(authRepo)
 
 	app := fiber.New(fiber.Config{
 		AppName: "VUTTR API",
@@ -58,10 +69,19 @@ func main() {
 	app.Use(logger.New())
 	app.Use(recover.New())
 
-	app.Get("/tools", toolHandler.ListTools)
-	app.Post("/tools", toolHandler.CreateTool)
-	app.Delete("/tools/:id", toolHandler.DeleteTool)
+	// Auth routes (Public)
+	app.Post("/auth/register", authHandler.Register)
+	app.Post("/auth/login", authHandler.Login)
 
+	// Tool routes
+	app.Get("/tools", toolHandler.ListTools)
+
+	// Protected tool routes
+	protected := app.Group("/", middleware.Protected())
+	protected.Post("/tools", toolHandler.CreateTool)
+	protected.Delete("/tools/:id", toolHandler.DeleteTool)
+
+	// Swagger UI
 	app.Get("/api-docs/*", fiberSwagger.HandlerDefault)
 
 	// Graceful shutdown channel
