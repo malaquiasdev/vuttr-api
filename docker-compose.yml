@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   db:
     image: postgres:16-alpine
@@ -10,8 +12,6 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./migrations/001_create_tools_table.sql:/docker-entrypoint-initdb.d/001_create_tools_table.sql
-      - ./migrations/002_create_users_table.sql:/docker-entrypoint-initdb.d/002_create_users_table.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vuttr_user -d vuttr_db"]
       interval: 5s
@@ -19,15 +19,14 @@ services:
       retries: 5
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     container_name: vuttr_api
     ports:
       - "3000:3000"
     environment:
-      PORT: 3000
-      DATABASE_URL: postgres://vuttr_user:vuttr_password@db:5432/vuttr_db?sslmode=disable
+      - PORT=3000
+      - DATABASE_URL=postgres://vuttr_user:vuttr_password@db:5432/vuttr_db?sslmode=disable
+      - JWT_SECRET=vuttr-default-secret-key-change-in-production
     depends_on:
       db:
         condition: service_healthy
