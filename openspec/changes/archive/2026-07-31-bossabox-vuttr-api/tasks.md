@@ -1,6 +1,6 @@
 ## 1. Project Initialization & Infrastructure (rd-food-api Pattern)
 
-- [x] 1.1 Initialize Go module (`go mod init bossabox-vuttr-api`) inside `bossabox-backend-challenge/`.
+- [x] 1.1 Initialize Go module (`go mod init bossabox-vuttr-api`) inside `vuttr-api/`.
 - [x] 1.2 Add dependencies (`github.com/gofiber/fiber/v2`, `github.com/jackc/pgx/v5`, `github.com/go-playground/validator/v10`, `github.com/gofiber/swagger`).
 - [x] 1.3 Create multi-stage `Dockerfile` and `Makefile` (`make build`, `make run`, `make test`, `make tidy`).
 - [x] 1.4 Create `docker-compose.yml` defining `app` and `db` (PostgreSQL 16) services with healthchecks and persistent volumes.

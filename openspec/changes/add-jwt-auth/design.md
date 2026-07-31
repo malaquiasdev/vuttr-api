@@ -1,6 +1,6 @@
 ## Context
 
-See `proposal.md` for motivation. The application currently allows unauthenticated write and delete operations. This change introduces user registration, login, and JWT-based protection for mutating endpoints (`POST /tools` and `DELETE /tools/:id`), resolving GitHub Issue [#1](https://github.com/malaquiasdev/bossabox-backend-challenge/issues/1).
+See `proposal.md` for motivation. The application currently allows unauthenticated write and delete operations. This change introduces user registration, login, and JWT-based protection for mutating endpoints (`POST /tools` and `DELETE /tools/:id`), resolving GitHub Issue [#1](https://github.com/malaquiasdev/vuttr-api/issues/1).
 
 ## Goals / Non-Goals
 
@@ -42,7 +42,7 @@ See `proposal.md` for motivation. The application currently allows unauthenticat
 ## Directory Structure Additions
 
 ```
-bossabox-backend-challenge/
+vuttr-api/
 ├── internal/
 │   ├── auth/
 │   │   ├── user.go                # User domain struct & Register/Login DTOs

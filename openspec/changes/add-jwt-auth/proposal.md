@@ -1,6 +1,6 @@
 ## Why
 
-Secure the VUTTR backend API by introducing user registration, login, and JWT-based authentication to protect write and delete operations (`POST /tools` and `DELETE /tools/:id`). Resolves GitHub Issue [#1](https://github.com/malaquiasdev/bossabox-backend-challenge/issues/1).
+Secure the VUTTR backend API by introducing user registration, login, and JWT-based authentication to protect write and delete operations (`POST /tools` and `DELETE /tools/:id`). Resolves GitHub Issue [#1](https://github.com/malaquiasdev/vuttr-api/issues/1).
 
 ## What Changes
 

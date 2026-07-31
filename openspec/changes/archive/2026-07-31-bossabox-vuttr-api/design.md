@@ -1,6 +1,6 @@
 ## Context
 
-See `proposal.md` for motivation and project goals. The project requires a backend microservice written in Go inside `bossabox-backend-challenge/` to manage tool entities with database persistence, validation, tag searching, interactive Swagger documentation, and automated container orchestration via Docker and Docker Compose for local execution.
+See `proposal.md` for motivation and project goals. The project requires a backend microservice written in Go inside `vuttr-api/` to manage tool entities with database persistence, validation, tag searching, interactive Swagger documentation, and automated container orchestration via Docker and Docker Compose for local execution.
 
 Architecture and directory layout follow the exact conventions of **`rd-food-api`**.
 
@@ -22,7 +22,7 @@ Architecture and directory layout follow the exact conventions of **`rd-food-api
 ## Directory Structure (Aligned with `rd-food-api`)
 
 ```
-bossabox-backend-challenge/
+vuttr-api/
 ├── cmd/
 │   └── api/
 │       └── main.go                 # Entry point, DB connection, middleware chain, Fiber router

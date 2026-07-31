@@ -4,7 +4,7 @@ Build a backend RESTful API microservice in Go (Golang) for the BossaBox VUTTR (
 
 ## What Changes
 
-- Create a Go (Golang) REST API for managing `Tool` entities inside `bossabox-backend-challenge/`.
+- Create a Go (Golang) REST API for managing `Tool` entities inside `vuttr-api/`.
 - Implement `GET /tools` with tag filter query parameter (`?tag=`).
 - Implement `POST /tools` for tool creation with schema validation.
 - Implement `DELETE /tools/:id` for tool removal.
@@ -22,6 +22,6 @@ Build a backend RESTful API microservice in Go (Golang) for the BossaBox VUTTR (
 
 ## Impact
 
-- Creates new Go application codebase in `bossabox-backend-challenge/`.
+- Creates new Go application codebase in `vuttr-api/`.
 - Exposes REST API endpoints on port 3000.
 - Provisions isolated PostgreSQL & API containers locally via Docker Compose.
