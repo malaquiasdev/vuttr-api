@@ -70,8 +70,8 @@ definitions:
 host: localhost:3000
 info:
   contact: {}
-  description: Backend API for managing developer tools with JWT authentication and
-    OpenAPI documentation.
+  description: Backend API for managing developer tools with JWT authentication, OWASP
+    hardening, and OpenAPI documentation.
   title: VUTTR (Very Useful Tools to Remember) API
   version: "1.0"
 paths:
@@ -157,12 +157,16 @@ paths:
       - auth
   /tools:
     get:
-      description: Get a list of tools registered in VUTTR, optionally filtered by
-        tag name
+      description: Retrieve registered tools, optionally filtered by tag or full-text
+        search term
       parameters:
-      - description: Tag name to filter tools
+      - description: Filter tools by exact tag name
         in: query
         name: tag
+        type: string
+      - description: Full-text search query term across title, description, and tags
+        in: query
+        name: q
         type: string
       produces:
       - application/json
@@ -179,7 +183,7 @@ paths:
             additionalProperties:
               type: string
             type: object
-      summary: List all tools or filter by tag
+      summary: List or search tools
       tags:
       - tools
     post:
