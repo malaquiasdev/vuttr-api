@@ -139,19 +139,25 @@ const docTemplate = `{
         },
         "/tools": {
             "get": {
-                "description": "Get a list of tools registered in VUTTR, optionally filtered by tag name",
+                "description": "Retrieve registered tools, optionally filtered by tag or full-text search term",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "tools"
                 ],
-                "summary": "List all tools or filter by tag",
+                "summary": "List or search tools",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Tag name to filter tools",
+                        "description": "Filter tools by exact tag name",
                         "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full-text search query term across title, description, and tags",
+                        "name": "q",
                         "in": "query"
                     }
                 ],
@@ -425,7 +431,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "VUTTR (Very Useful Tools to Remember) API",
-	Description:      "Backend API for managing developer tools with JWT authentication and OpenAPI documentation.",
+	Description:      "Backend API for managing developer tools with JWT authentication, OWASP hardening, and OpenAPI documentation.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

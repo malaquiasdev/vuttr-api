@@ -23,24 +23,27 @@ func NewToolHandler(repo tools.Repository) *ToolHandler {
 }
 
 // ListTools godoc
-// @Summary      List all tools or filter by tag
-// @Description  Get a list of tools registered in VUTTR, optionally filtered by tag name
+// @Summary      List or search tools
+// @Description  Retrieve registered tools, optionally filtered by tag or full-text search term
 // @Tags         tools
 // @Produce      json
-// @Param        tag   query      string  false  "Tag name to filter tools"
-// @Success      200   {array}    tools.Tool
-// @Failure      500   {object}   map[string]string
+// @Param        tag  query     string  false  "Filter tools by exact tag name"
+// @Param        q    query     string  false  "Full-text search query term across title, description, and tags"
+// @Success      200  {array}   tools.Tool
+// @Failure      500  {object}  map[string]string
 // @Router       /tools [get]
 func (h *ToolHandler) ListTools(c *fiber.Ctx) error {
 	tag := c.Query("tag")
-	toolList, err := h.repo.List(c.Context(), tag)
+	search := c.Query("q")
+
+	toolsList, err := h.repo.List(c.Context(), tag, search)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "failed to list tools",
 		})
 	}
 
-	return c.Status(fiber.StatusOK).JSON(toolList)
+	return c.JSON(toolsList)
 }
 
 // CreateTool godoc
