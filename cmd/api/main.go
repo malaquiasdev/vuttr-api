@@ -15,6 +15,9 @@ import (
 	"bossabox-vuttr-api/internal/tools"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/helmet"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	fiberSwagger "github.com/gofiber/swagger"
@@ -23,7 +26,7 @@ import (
 
 // @title                      VUTTR (Very Useful Tools to Remember) API
 // @version                    1.0
-// @description                Backend API for managing developer tools with JWT authentication and OpenAPI documentation.
+// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, and OpenAPI documentation.
 // @host                       localhost:3000
 // @BasePath                   /
 // @securityDefinitions.apikey BearerAuth
@@ -63,20 +66,36 @@ func main() {
 	authHandler := handler.NewAuthHandler(authRepo)
 
 	app := fiber.New(fiber.Config{
-		AppName: "VUTTR API",
+		AppName:               "VUTTR API",
+		DisableStartupMessage: false,
+		ServerHeader:          "VUTTR-API",
 	})
 
+	// Security & Observability Middleware
 	app.Use(logger.New())
 	app.Use(recover.New())
+	app.Use(helmet.New())
+	app.Use(cors.New())
 
-	// Auth routes (Public)
-	app.Post("/auth/register", authHandler.Register)
-	app.Post("/auth/login", authHandler.Login)
+	// Rate Limiter for Authentication Endpoints (10 requests per minute per IP)
+	authRateLimiter := limiter.New(limiter.Config{
+		Max:        10,
+		Expiration: 1 * time.Minute,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "rate limit exceeded",
+			})
+		},
+	})
 
-	// Tool routes
+	// Auth routes (Public with Rate Limiting)
+	app.Post("/auth/register", authRateLimiter, authHandler.Register)
+	app.Post("/auth/login", authRateLimiter, authHandler.Login)
+
+	// Tool routes (Public read-only)
 	app.Get("/tools", toolHandler.ListTools)
 
-	// Protected tool routes
+	// Protected tool routes (JWT Required)
 	protected := app.Group("/", middleware.Protected())
 	protected.Post("/tools", toolHandler.CreateTool)
 	protected.Delete("/tools/:id", toolHandler.DeleteTool)

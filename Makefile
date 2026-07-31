@@ -1,4 +1,4 @@
-.PHONY: build run test tidy up down swagger
+.PHONY: build run test tidy up down swagger audit
 
 build:
 	go build -o bin/server ./cmd/api
@@ -20,3 +20,6 @@ down:
 
 swagger:
 	swag init -g cmd/api/main.go -o docs
+
+audit:
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
