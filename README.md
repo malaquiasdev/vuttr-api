@@ -5,7 +5,7 @@
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%2016-336791.svg)](https://www.postgresql.org)
 [![Documentation](https://img.shields.io/badge/API--Docs-Swagger-85EA2D.svg)](http://localhost:3000/api-docs/)
 
-A high-performance RESTful backend API microservice built with **Go (Golang)** and **Fiber v2** for the **BossaBox Backend Challenge**.
+A high-performance RESTful backend API microservice built with **Go (Golang)** and **Fiber v2** for managing developer tools.
 
 The API manages a repository of developer tools, allowing creation, listing, tag-based filtering, deletion, and interactive OpenAPI documentation.
 
@@ -28,7 +28,7 @@ The API manages a repository of developer tools, allowing creation, listing, tag
 The project follows the standard Go layout conventions matching enterprise layered architecture:
 
 ```
-bossabox-backend-challenge/
+vuttr-api/
 ├── cmd/
 │   └── api/
 │       └── main.go                 # Application entrypoint & dependency injection
@@ -69,7 +69,7 @@ Make sure you have installed locally:
 
 1. Clone the repository and navigate to the project directory:
    ```bash
-   cd bossabox-backend-challenge
+   cd vuttr-api
    ```
 
 2. Spin up the API and PostgreSQL containers:
