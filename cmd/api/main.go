@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"log/slog"
 	"os"
@@ -22,6 +23,11 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
+
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+
 	fiberSwagger "github.com/gofiber/swagger"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -29,7 +35,7 @@ import (
 
 // @title                      VUTTR (Very Useful Tools to Remember) API
 // @version                    1.0
-// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, structured slog JSON logging, Prometheus metrics, and OpenAPI documentation.
+// @description                Backend API for managing developer tools with JWT authentication, OWASP hardening, structured slog JSON logging, Prometheus metrics, database migrations, and OpenAPI documentation.
 // @host                       localhost:3000
 // @BasePath                   /
 // @securityDefinitions.apikey BearerAuth
@@ -51,12 +57,25 @@ func main() {
 		port = "3000"
 	}
 
+	// Automatic Database Migrations via golang-migrate
+	m, err := migrate.New("file://migrations", dbURL)
+	if err != nil {
+		slog.Error("Failed to initialize database migration runner", "error", err)
+		os.Exit(1)
+	}
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		slog.Error("Failed to execute database migrations", "error", err)
+		os.Exit(1)
+	}
+	slog.Info("Database migrations applied successfully")
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	dbPool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
-		slog.Error("Unable to connect to database", "error", err)
+		slog.Error("Unable to connect to database pool", "error", err)
 		os.Exit(1)
 	}
 	defer dbPool.Close()
