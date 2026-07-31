@@ -1,0 +1,19 @@
+# Binaries
+bin/
+server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Environment & OS
+.env
+.env.local
+.DS_Store
+.idea/
+.vscode/
+
+# Coverage & Test
+*.out
+*.test
