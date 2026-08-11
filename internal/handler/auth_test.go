@@ -176,6 +176,8 @@ func TestUserLoginValidation_TableDriven(t *testing.T) {
 }
 
 func TestProtectedRoutesAuthValidation_TableDriven(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-secret-key")
+
 	hash, _ := bcrypt.GenerateFromPassword([]byte("secretpass"), bcrypt.DefaultCost)
 	userRepo := &mockUserRepository{
 		users: []auth.User{
@@ -195,7 +197,7 @@ func TestProtectedRoutesAuthValidation_TableDriven(t *testing.T) {
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(-1 * time.Hour)),
 		},
 	}
-	expiredToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, expiredClaims).SignedString([]byte("vuttr-default-secret-key-change-in-production"))
+	expiredToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, expiredClaims).SignedString([]byte("test-secret-key"))
 
 	// Generate token signed with wrong secret key
 	invalidKeyToken, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, expiredClaims).SignedString([]byte("wrong-secret-key"))

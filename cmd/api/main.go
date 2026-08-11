@@ -47,6 +47,11 @@ func main() {
 	jsonLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(jsonLogger)
 
+	if os.Getenv("JWT_SECRET") == "" {
+		slog.Error("JWT_SECRET environment variable is required but not set")
+		os.Exit(1)
+	}
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		dbURL = "postgres://vuttr_user:vuttr_password@localhost:5432/vuttr_db?sslmode=disable"
