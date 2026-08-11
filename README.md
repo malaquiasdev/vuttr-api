@@ -85,6 +85,16 @@ Make sure you have installed locally:
 
 ---
 
+## ⚙️ Environment Variables
+
+| Variable       | Required | Default (local only)                                                          | Description                                    |
+| :------------- | :------: | :----------------------------------------------------------------------------- | :---------------------------------------------- |
+| `JWT_SECRET`   |   Yes    | *(none — app refuses to start if unset)*                                       | Secret key used to sign/verify JWT access tokens. Must be set explicitly in every environment. |
+| `DATABASE_URL` |    No    | `postgres://vuttr_user:vuttr_password@localhost:5432/vuttr_db?sslmode=disable` | PostgreSQL connection string.                  |
+| `PORT`         |    No    | `3000`                                                                          | HTTP port the API listens on.                  |
+
+---
+
 ## 📖 API Documentation
 
 Interactive Swagger UI documentation is available at:

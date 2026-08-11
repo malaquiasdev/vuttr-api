@@ -17,11 +17,7 @@ type JWTClaims struct {
 }
 
 func getJWTSecret() []byte {
-	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "vuttr-default-secret-key-change-in-production"
-	}
-	return []byte(secret)
+	return []byte(os.Getenv("JWT_SECRET"))
 }
 
 func GenerateToken(userID int, email string) (string, error) {
